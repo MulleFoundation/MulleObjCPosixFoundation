@@ -174,29 +174,31 @@
 {
    NSFileManager   *fileManager;
    BOOL            isDirectory;
+   NSString        *bundlePath;
    NSString        *lastComponent;
 
-   if( ! _path)
-      return( _path);
+   bundlePath = [self bundlePath];
+   if( ! bundlePath)
+      return( bundlePath);
 
    fileManager = [NSFileManager defaultManager];
 
    // a bundle is a directory and is searchable, but the directory is not
    // the executable of the bundle
-   if( [fileManager fileExistsAtPath:_path
+   if( [fileManager fileExistsAtPath:bundlePath
                          isDirectory:&isDirectory] && isDirectory)
       return( nil);
 
-   if( [fileManager isExecutableFileAtPath:_path])
-      return( _path);
+   if( [fileManager isExecutableFileAtPath:bundlePath])
+      return( bundlePath);
    // .so files on Linux are not executable, but dlopen only needs +r
    // Check pathExtension (libfoo.so) or if filename contains .so (libfoo.so.6)
-   lastComponent = [_path lastPathComponent];
-   if( [[self class] isBundleFilesystemExtension:[_path pathExtension]]
+   lastComponent = [bundlePath lastPathComponent];
+   if( [[self class] isBundleFilesystemExtension:[bundlePath pathExtension]]
        || [lastComponent rangeOfString:@".so"].length)
    {
-      if( [fileManager isReadableFileAtPath:_path])
-         return( _path);
+      if( [fileManager isReadableFileAtPath:bundlePath])
+         return( bundlePath);
    }
    return( nil);
 }
@@ -205,6 +207,20 @@
 - (NSString *) _executablePath
 {
    return( [self _posixExecutablePath]);
+}
+
+
+//
+// String free wrapper over the NSString based executable discovery. Keeps
+// _executablePathUTF8String (the base class storage) as the single source of
+// truth for -executablePath, without a redundant NSString cache.
+//
+- (char *) _executablePathUTF8String
+{
+   NSString   *path;
+
+   path = [self _executablePath];
+   return( path ? (char *) [path fileSystemRepresentation] : NULL);
 }
 
 
@@ -273,47 +289,6 @@
 }
 
 
-static char   *executablePathFileSytemRepresentation( NSBundle *self)
-{
-   NSString  *exePath;
-   char      *c_path;
-
-   exePath  = [self executablePath];
-   c_path   = [exePath fileSystemRepresentation];
-   if( ! c_path)
-      errno = EINVAL;
-   return( c_path);
-}
-
-
-- (BOOL) loadBundle
-{
-   char      *c_path;
-
-   if( _handle)
-      return( YES);
-
-   c_path = executablePathFileSytemRepresentation( self);
-   if( ! c_path)
-   {
-      dlerror(); // reset so next time it's NULL indicating errno to be used
-      return( NO);
-   }
-
-   [self willLoad];
-
-   // check to see if already loaded
-   // RTLD_LAZY | RTLD_GLOBAL crashed for me
-   _handle = dlopen( c_path, RTLD_LAZY);
-   if( ! _handle)
-      return( NO);
-
-   [self didLoad];
-
-   return( YES);
-}
-
-
 static char   *dlerror_or_errno( int errnocode)
 {
    char  *s;
@@ -325,14 +300,43 @@ static char   *dlerror_or_errno( int errnocode)
 }
 
 
+//
+// The actual dlopen/dlclose/dlsym live in MulleBundle's platform hooks
+// (_loadBundle/_unloadBundle/_lookupSymbolUTF8String:). NSBundle only adds
+// the willLoad/didLoad notification hooks around them.
+//
+- (BOOL) loadBundle
+{
+   if( _handle)
+      return( YES);
+
+   if( ! [self executablePath])
+   {
+      dlerror(); // reset so next time it's NULL indicating errno to be used
+      return( NO);
+   }
+
+   [self willLoad];
+
+   // check to see if already loaded
+   // RTLD_LAZY | RTLD_GLOBAL crashed for me
+   if( ! [self _loadBundle])
+      return( NO);
+
+   [self didLoad];
+
+   return( YES);
+}
+
+
 - (BOOL) unloadBundle
 {
    if( ! _handle)
       return( NO);
 
-   if( dlclose( _handle))
+   if( ! [self _unloadBundle])
       MulleObjCThrowInternalInconsistencyException( @"dlclose: %s", dlerror_or_errno( 0));
-   _handle = NULL;
+
    return( YES);
 }
 
@@ -350,9 +354,7 @@ static char   *dlerror_or_errno( int errnocode)
 
 - (void *) mulleLookupSymbolUTF8String:(char *) name
 {
-   if( ! name || ! _handle)
-      return( NULL);
-   return( dlsym( _handle, name));
+   return( [self _lookupSymbolUTF8String:name]);
 }
 
 

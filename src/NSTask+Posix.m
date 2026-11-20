@@ -174,8 +174,9 @@ static void   restoreCloseOnExec( int fd, int previousFlags)
    envp = mulleNSTaskEnvironmentStrings( _environment, &envAllocation);
 
    mulle_spawn_options_init( &options);
-   options.env       = envp;
-   options.directory = _directoryPath ? [_directoryPath fileSystemRepresentation] : NULL;
+   options.env         = envp;
+   options.directory   = _directoryPath ? [_directoryPath fileSystemRepresentation] : NULL;
+   options.new_session = [self isNewSession];
 
    //
    // The child reads its stdin where the caller writes, and writes its stdout
