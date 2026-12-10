@@ -201,14 +201,18 @@ signatures below match those declarations and the implementations in
 - `- (NSString *) sharedSupportPath;`
 - `+ (NSBundle *) bundleForClass:(Class) aClass;` — resolves the shared library
   via `dladdr`, falling back to `mainBundle`.
-- `- (BOOL) loadBundle;` / `- (BOOL) unloadBundle;` — `dlopen`/`dlclose`.
+- `- (BOOL) loadBundle;` / `- (BOOL) unloadBundle;` — emit the `willLoad`/`didLoad`
+  notifications around the MulleBundle platform hooks `_loadBundle`/`_unloadBundle`,
+  which perform the actual `dlopen`/`dlclose`.
 - `NSBundle( MulleSymbolLookup)`:
-  - `- (void *) mulleLookupSymbolUTF8String:(char *) name;` — `dlsym`.
+  - `- (void *) mulleLookupSymbolUTF8String:(char *) name;` — delegates to the
+    MulleBundle platform hook `_lookupSymbolUTF8String:`.
   - `- (void *) mulleLookupSymbol:(NSString *) name;`
 - Internal POSIX layout helpers: `_posixResourcePath`, `_posixBuiltInPlugInsPath`,
   `_posixPathForAuxiliaryExecutable:`, `_posixPrivateFrameworksPath`,
-  `_posixSharedFrameworksPath`, `_posixSharedSupportPath`, `_posixExecutablePath`,
-  `_loadFailureReason`.
+  `_posixSharedFrameworksPath`, `_posixSharedSupportPath`, `_posixExecutablePath`
+  (derives from `-bundlePath`), `_executablePathUTF8String` (wraps `_executablePath`
+  as a C string), `_loadFailureReason`.
 
 #### `NSData( Posix)` (`NSData+Posix.m`)
 
@@ -285,8 +289,10 @@ signatures below match those declarations and the implementations in
 #### `NSTask( Posix)` (`NSTask+Posix.m`)
 
 - `- (void) launch;` — builds `argv`/`envp`, wires the three standard streams
-  and launches the child through mulle-spawn. The parent's own pipe ends are
-  marked `FD_CLOEXEC` and later closed so the child sees EOF.
+  and launches the child through mulle-spawn, passing `-isNewSession` as the
+  spawn option `new_session` (the child leads its own session when requested).
+  The parent's own pipe ends are marked `FD_CLOEXEC` and later closed so the
+  child sees EOF.
 
 #### `NSTimeZone( Posix)` (`NSTimeZone+Posix.m`)
 

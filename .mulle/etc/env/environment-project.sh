@@ -58,3 +58,21 @@ export PROJECT_UPCASE_IDENTIFIER="MULLE_OBJC_POSIX_FOUNDATION"
 export PROJECT_ASSET_DIR="asset"
 
 
+#
+#
+#
+export TEST_PROJECT_URL="/home/src/release/mulle-objc-0.40/MulleFoundation"
+
+
+#
+#
+#
+export TEST_PROJECT_NODETYPE="git"
+
+
+#
+#
+#
+export TEST_PROJECT_TAG=""
+
+
