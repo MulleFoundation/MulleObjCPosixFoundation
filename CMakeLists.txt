@@ -18,14 +18,21 @@ include( Files)
 #
 # This project only provides Posix code, so it builds everywhere except
 # Windows. On Windows it must still configure harmlessly, so it can sit in a
-# cross-platform craft order (see REPOS). Clearing the sources makes
-# Library.cmake emit an empty INTERFACE library: nothing is compiled, linked or
-# installed, but the target still exists for a linking consumer.
+# cross-platform craft order (see REPOS). It then stops before any library is
+# defined.
+#
+# Returning early is deliberate. Clearing SOURCES alone leaves a header-only
+# INTERFACE target behind, and PostLibrary.cmake then calls
+# target_compile_definitions( PRIVATE ...) with an empty target name as soon as
+# BUILD_SHARED_LIBS is on - so every dynamic build of this project fails before
+# anything links. A consumer tolerates the absence: the node is marked
+# `no-require-link` and `_Dependencies.cmake` falls back to find_library.
 #
 if( WIN32)
    message( STATUS "${PROJECT_NAME}: not Posix, building to nothing")
    set( SOURCES)
    set( STAGE2_SOURCES)
+   return()
 endif()
 
 ### Library
