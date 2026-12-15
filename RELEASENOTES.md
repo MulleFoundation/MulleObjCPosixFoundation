@@ -1,6 +1,9 @@
 ## 0.30.0
 
 
+
+
+
 * NSBundle `loadBundle`/`unloadBundle` now documented as emitting `willLoad`/`didLoad` notifications around the MulleBundle platform hooks ``_loadBundle`/`_unloadBundle`,` which perform the actual `dlopen`/`dlclose`
 * `mulleLookupSymbolUTF8String:` documented as delegating to the MulleBundle platform hook ``_lookupSymbolUTF8String:``
 * ``_posixExecutablePath`` documented as deriving from `-bundlePath`, with new ``_executablePathUTF8String`` C-string accessor
